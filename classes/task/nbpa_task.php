@@ -57,6 +57,7 @@ class nbpa_task extends \core\task\scheduled_task {
         $tempsocinbpa->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
         $tempsocinbpa->add_field('nbpa', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
         $tempsocinbpa->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $tempsocinbpa->add_index('socinbpa_courseid_idx', XMLDB_INDEX_NOTUNIQUE, ['courseid']);
         $dbman->create_table($tempsocinbpa);
         if (!$tempsocinbpa) {
             die("temporary nbpa table creation impossible");

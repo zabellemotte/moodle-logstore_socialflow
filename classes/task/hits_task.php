@@ -66,6 +66,8 @@ class hits_task extends \core\task\scheduled_task {
         $tempsocihits->add_field('lasttime', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
         $tempsocihits->add_field('userids', XMLDB_TYPE_TEXT, null, null, XMLDB_NOTNULL, null, null);
         $tempsocihits->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $tempsocihits->add_index('socihits_courseid_idx', XMLDB_INDEX_NOTUNIQUE, ['courseid']);
+        $tempsocihits->add_index('socihits_2col_idx', XMLDB_INDEX_NOTUNIQUE, ['contextid', 'eventid']);
         $dbman->create_table($tempsocihits);
         if (!$tempsocihits) {
             die("temporary hits table creation impossible");
@@ -80,6 +82,7 @@ class hits_task extends \core\task\scheduled_task {
         $tempsociclosing->add_field('hitid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
         $tempsociclosing->add_field('closingdate', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
         $tempsociclosing->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $tempsociclosing->add_index('sociclo_hitid_idx', XMLDB_INDEX_UNIQUE, ['hitid']);
         $dbman->create_table($tempsociclosing);
         if (!$tempsociclosing) {
             die("temporary closing table creation impossible");
@@ -112,6 +115,9 @@ class hits_task extends \core\task\scheduled_task {
         // Storing userids in one table field is the fastest way to store and access this information.
         // As far as no select action is made on this field this does not raise performance problem.
         $dbtype = $CFG->dbtype;
+        if ($DB->get_dbfamily() === 'mysql') {
+            $DB->execute("SET SESSION group_concat_max_len = 1000000");
+        }
         switch ($dbtype) {
             case 'mariadb':
                 $sql1 = "INSERT INTO {logstore_socialflow_hits_temp} (contextid, eventid, courseid, nbhits, lasttime, userids)
@@ -131,23 +137,35 @@ class hits_task extends \core\task\scheduled_task {
                               FROM {logstore_socialflow_log} log
                               GROUP BY log.contextid, log.eventid, log.courseid";
                 break;
+            case 'auroramysql':
+                $sql1 = "INSERT INTO {logstore_socialflow_hits_temp} (contextid, eventid, courseid, nbhits, lasttime, userids)
+                              SELECT log.contextid, log.eventid, log.courseid,
+                                 COUNT(DISTINCT log.userid) AS nbhits,
+                                 MAX(log.timecreated) AS lasttime,
+                                 GROUP_CONCAT(DISTINCT log.userid ORDER BY log.userid) AS userids
+                              FROM {logstore_socialflow_log} log
+                              GROUP BY log.contextid, log.eventid, log.courseid";
+                break;
             case 'pgsql':
                 $sql1 = "INSERT INTO {logstore_socialflow_hits_temp} (contextid, eventid, courseid, nbhits, lasttime, userids)
                           SELECT log.contextid, log.eventid, log.courseid,
                                 COUNT(DISTINCT log.userid) AS nbhits,
                                 MAX(log.timecreated) AS lasttime,
-                                STRING_AGG(DISTINCT log.userid::TEXT, ',' ORDER BY log.userid) AS userids
+                                STRING_AGG(DISTINCT log.userid::TEXT, ',' ORDER BY log.userid::TEXT) AS userids
                           FROM {logstore_socialflow_log} log
                           GROUP BY log.contextid, log.eventid, log.courseid";
                 break;
             case 'sqlsrv':
                 $sql1 = "INSERT INTO {logstore_socialflow_hits_temp} (contextid, eventid, courseid, nbhits, lasttime, userids)
-                         SELECT log.contextid, log.eventid, log.courseid,
-                                COUNT(DISTINCT log.userid) AS nbhits,
-                                MAX(log.timecreated) AS lasttime,
-                                STRING_AGG(DISTINCT CONVERT(VARCHAR(10), log.userid), ',') AS userids
-                         FROM {logstore_socialflow_log} log
-                         GROUP BY log.contextid, log.eventid, log.courseid";
+                    SELECT u.contextid, u.eventid, u.courseid,
+                        COUNT(*) AS nbhits,
+                        MAX(u.lasttime) AS lasttime,
+                        STRING_AGG(CAST(u.userid AS VARCHAR(MAX)), ',') AS userids
+                        FROM (SELECT contextid, eventid, courseid, userid,
+                        MAX(timecreated) AS lasttime
+                    FROM {logstore_socialflow_log}
+                    GROUP BY contextid, eventid, courseid, userid) u
+                    GROUP BY u.contextid, u.eventid, u.courseid";
                 break;
             case 'oci':
                 $sql1 = "INSERT INTO {logstore_socialflow_hits_temp} (contextid, eventid, courseid, nbhits, lasttime, userids)
@@ -161,7 +179,7 @@ class hits_task extends \core\task\scheduled_task {
                                GROUP BY log.contextid, log.eventid, log.courseid";
                 break;
             default:
-                throw new moodle_exception('unsupporteddbtype', 'error', '', $dbtype);
+                throw new \moodle_exception('unsupporteddbtype', 'error', '', $dbtype);
         }
         $result1 = $DB->execute($sql1);
 

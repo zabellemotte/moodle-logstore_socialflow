@@ -28,8 +28,8 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'logstore_socialflow';
 
-$plugin->version = 2026060601;
-$plugin->release = 'v1.0.10';
+$plugin->version = 2026122900;
+$plugin->requires  = 2024042200;         // Moodle 4.4.
+$plugin->supported = [404, 503];         // Moodle 4.4 to 5.3.
+$plugin->release = 'v1.1';
 $plugin->maturity = MATURITY_STABLE;
-
-$plugin->requires = 2024042200;

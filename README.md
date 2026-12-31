@@ -30,7 +30,7 @@ The Social Flow view is based on two plugins:
 # Installation
 
 ## Requirements
-- Moodle: Version 4.4 or higher (currently testing with 4.4, 4.5, 5.0, 5.1 and 5.2)
+- Moodle: Version 4.4 or higher (currently testing with 4.4, 4.5, 5.0, 5.1, 5.2 and 5.3)
 - Database: MySQL/MariaDB or Postgres (other database types are implemented but have not been tested)
 
 ## Download
@@ -79,9 +79,14 @@ The cron task should take few minutes to execute. If cron tasks execution time r
 
 After installation, all data are empty as no data has been logged so far. But your Moodle site might log data through Moodle's own logging system, the `logstore_standard_log`. The logstore plugin offers a simple way to import that data by using the import.php script. It can be called from the shell like this:
 
-```$ cd MOODLE_PATH/admin/tool/log/store/socialflow```
-
+# Moodle 5.1 and later
+```cd MOODLE_PATH/public/admin/tool/log/store/socialflow```
 ```$ php cli/import.php```
+
+# Moodle 4.4, 4.5 and 5.0
+```cd MOODLE_PATH/admin/tool/log/store/socialflow```
+```$ php cli/import.php```
+
 
 This will immediately start the import process. 
 
